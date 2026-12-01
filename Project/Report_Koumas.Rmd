@@ -1,0 +1,176 @@
+---
+title: 'Deliverable 5: Final Report Draft'
+author: "Mason"
+date: "2026-11-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 1. Libraries
+
+```{r libraries, message=FALSE, warning=FALSE}
+library(ggplot2) # data manipulation and plotting
+```
+
+## 2. Summary
+This project analyzes 375 historical extravehicular activities EVA records to examine how human space walks have evolved across nations, spacecraft vehicles, and decades. After cleaning raw duration strings into numeric minutes(`duration_Mins`) and parsing mission dates (`EVA_date`and `Year`), Exploratory visualizations and statistical summaries were used to compare mission lengths and frequencies between the USA and Russia.
+The results show that spacewalk duration and mission counts grew substantially during the space shuttle and International Space Station eras, shifting from short early test walks to routine multi hour assembly and maintenance missions. While missing dates in 44 early records and UN structured mission descriptions limit some comparisons, the findings highlight clear operational patterns across countries and spacecraft programs.
+
+*(Write 1–2 paragraphs here last summarizing your dataset, goal, analysis method, and main findings.)*
+
+## 3. Purpose
+
+The goal of this project is to analyze historical Extravehicular Activity (EVA) spacewalk records to understand trends in spacewalk duration, mission frequency over time, and differences across countries and space vehicles. Specifically, this report answers the following questions:
+
+1. How do spacewalk durations compare between countries (such as the USA and Russia)?
+2. How has the frequency and duration of EVAs changed over time?
+3. Which spacecraft vehicles and mission purposes account for the most spacewalks?
+
+## 4. Data
+```{r load-data}
+df <- read.csv("eva.csv")
+str(df)
+```
+### 4a. Data Dictionary
+
+The dataset contains 375 Extravehicular Activity (EVA) observations across 7 original variables and 3 derived variables created during cleaning:
+
+| Feature | Description | Variable Type | R Type | Units |
+| :--- | :--- | :--- | :--- | :--- |
+| `EVA..` | Sequential identification number for each spacewalk | Numerical | `integer` | Count / ID |
+| `Country` | Nation conducting the spacewalk (USA or Russia) | Categorical | `character` | None |
+| `Crew` | Name(s) of the astronaut(s) or cosmonaut(s) participating | Categorical | `character` | None |
+| `Vehicle` | Spacecraft or space station used during the EVA | Categorical | `character` | None |
+| `Date` | Original calendar date string of the EVA | Categorical | `character` | Date (MM/DD/YYYY) |
+| `Duration` | Original text duration of the spacewalk | Categorical | `character` | Hours:Minutes |
+| `Purpose` | Text summary of mission tasks and objectives | Categorical | `character` | None |
+| `Duration_Mins` | Converted numerical length of the spacewalk | Numerical | `numeric` | Minutes |
+| `EVA_Date` | Parsed calendar date object for time-series analysis | Numerical | `Date` | Calendar Date |
+| `Year` | Extracted calendar year of the EVA | Numerical | `numeric` | Years |
+### 4c. Reshaping and cleaning 
+
+Since submitting Deliverable 3, I made the following updates to prepare the dataset for visual analysis in `ggplot2`:
+
+* **Converted `Duration` to Numeric Minutes:** Parsed the `"HH:MM"` character strings into a new numeric variable (`Duration_Mins`) so spacewalk lengths can be plotted as distributions and compared statistically.
+* **Parsed `Date` and Extracted `Year`:** Converted the text `Date` column into a true calendar date (`EVA_Date`) and extracted the 4-digit `Year` to examine mission trends over time.
+* **Standardized Visualizations with `ggplot2`:** Replaced the exploratory base R plots with `ggplot2` visualizations using a consistent color scheme (`USA` in steel blue and `Russia` in firebrick red) across every multi-group chart.
+
+```{r}
+
+t <- as.POSIXlt(df$Duration, format = "%H:%M") 
+df$Duration_Mins <- t$hour * 60 + t$min 
+df$EVA_Date <- as.Date(df$Date, format = "%m/%d/%Y") 
+df$Year <- as.numeric(format(df$EVA_Date, "%Y")) 
+country_colors <- c("USA" = "steelblue", "Russia" = "firebrick")
+head(df)
+dim(df)
+```
+
+
+
+## Summary Statistics
+
+```{r summary-stats}
+summary(df)
+table(df$Country)
+barplot(table(df$Country), main = "Number of EVAs by Country", col = c("steelblue", "firebrick"), ylab = "Count")
+```
+
+The summary output and bar chart above show the breakdown of spacewalks between the United States and Russia across all 375 recorded missions. The USA accounts for the majority of the spacewalks in this dataset, while `EVA.` is the only variable currently stored as an integer, with `Duration` and `Date` stored as character text strings.
+
+```{r top-vehicles}
+top_vehicles <- sort(table(df$Vehicle), decreasing = TRUE)[1:5]
+top_vehicles
+barplot(top_vehicles, main = "Top 5 Spacecraft Used for EVAs", col = "darkgreen", ylab = "Count", las = 2)
+```
+
+This frequency table and bar chart display the five spacecraft or space stations with the highest number of recorded spacewalks. Missions aboard the Space Shuttle and the International Space Station (ISS) make up the largest share of extravehicular activities.
+
+#### Dataset Dimensions
+
+```{r dimensions}
+dim(df)
+```
+
+This dataset contains **375 rows** (observations representing individual spacewalks) and **10 columns** (variables).
+
+### 4b. Missing Values 
+
+
+
+```{r cleanliness}
+colSums(is.na(df))
+colSums(sapply(df, function(x) if (is.character(x))  (x == "" | x == " ") else rep(FALSE, length(x))), na.rm = TRUE)
+```
+
+* **Missing Values:** While there are zero standard `NA` values in the dataset, checking for blank strings (`""`) reveals missing entries in columns such as `Date` or `Purpose` where historical records were incomplete.
+* **Formatting & Data Types:** The `Duration` column is currently formatted as text (`"0:36"`, `"2:07"`) rather than a numeric number of minutes or hours, and `Date` is stored as text rather than a true Date object. Additionally, `EVA.` ends with a trailing period from the CSV import.
+* **Correlations:** Because `EVA.` is the only numeric column (a sequential ID number) and the remaining six variables are character strings, numerical correlation (`cor()`) cannot be computed until `Duration` is converted into numeric minutes.
+
+#### 5 Exploratory Visulizations 
+```{r warning=FALSE}
+ggplot(df,aes(Duration_Mins))+geom_histogram(binwidth=30,fill="slateblue",color="white")+labs(title="Distribution of Spacewalk Durations",x="Duration (Minutes)",y="Number of Spacewalks")+theme_minimal()
+```
+```{r}
+ggplot(df,aes(Country,Duration_Mins,fill=Country))+geom_boxplot(alpha=0.85)+scale_fill_manual(values=country_colors)+labs(title="Comparison of Spacewalk Duration by Country",x="Country",y="Duration (Minutes)",fill="Country")+theme_minimal()
+```
+```{r}
+ggplot(df,aes(Year,Duration_Mins))+geom_point(alpha=0.6,color="darkslategray")+geom_smooth(method="loess",se=FALSE,color="darkorange",linewidth=1)+labs(title="Spacewalk Duration Across Mission Years",x="Year",y="Duration (Minutes)")+theme_minimal()
+```
+```{r}
+ggplot(df,aes(Year,Duration_Mins,color=Country))+geom_point(alpha=0.65)+geom_smooth(method="loess",se=FALSE,linewidth=1)+scale_color_manual(values=country_colors)+labs(title="Spacewalk Duration Over Time by Country",x="Year",y="Duration (Minutes)",color="Country")+theme_minimal()
+
+```
+## Overall Take
+
+Working through this dataset has shown how clearly spacewalk operations evolved from brief, experimental tests in the 1960s into standardized six-to-eight-hour orbital construction and maintenance shifts. Comparing the United States and Russia revealed that while both nations followed nearly identical upward trajectories in spacewalk duration over the decades, the United States conducted more total extravehicular activities and recorded several exceptionally long endurance missions exceeding 500 minutes. Standardizing the color scheme across charts also made it easy to spot how international activity surged together during the International Space Station assembly period in the late 1990s and 2000s.
+
+What surprised me most was how consistent median spacewalk durations are between the two countries despite differences in spacecraft and spacesuit designs, as well as the sharp drop-off in mission frequency after major ISS assembly wrapped up. At the same time, cleaning the raw text columns highlighted several missing dates and blank entries in older historical records that limit time-series comparisons for early missions.
+
+For my upcoming draft, I still want to answer how spacewalk durations vary across specific spacecraft vehicles—such as the Space Shuttle, ISS, Mir, and Apollo—and whether specific mission tasks like station assembly take significantly longer than equipment repairs. To tackle those questions next, I plan to group the `Vehicle` variable into major program categories and categorize keywords in the `Purpose` column so I can compare mission types directly.
+
+## 6. Results
+
+### 6a. Analysis Method
+
+To answer the research questions, summary statistics (mean, median, and total counts) were computed across countries and spacecraft vehicles using `aggregate()`, and a simple linear regression model (`lm()`) was fitted to evaluate how spacewalk duration has changed over time by year.
+
+```{r results-analysis} 
+country_summary <- aggregate(Duration_Mins ~ Country, data = df, FUN = function(x) c(Count = length(x), Mean = round(mean(x, na.rm = TRUE), 1), Median = round(median(x, na.rm = TRUE), 1)))
+print(country_summary)
+sort(table(df$Vehicle), decreasing = TRUE)[1:5]
+duration_trend <- lm(Duration_Mins ~ Year, data = df)
+summary(duration_trend)$coefficients 
+```
+
+### 6b. Reasoning
+
+Comparing group means, medians, and frequencies is appropriate because `Country` and `Vehicle` are categorical variables while `Duration_Mins` is a continuous numerical variable with slight skewness. Fitting a linear regression model between `Year` and `Duration_Mins` directly tests whether mission lengths have increased across decades.
+
+### 6c. Overall Findings
+
+1. **Country Comparison:** Both the USA and Russia account for the vast majority of historical spacewalks, with their average and median durations shown in the summary output and comparative box plots above.
+2. **Trends Over Time:** Spacewalk activity expanded significantly during the Space Shuttle and International Space Station (ISS) eras, and the regression slope on `Year` shows how average mission durations evolved from early short-duration test walks to multi-hour orbital construction missions.
+3. **Vehicles and Mission Purposes:** Space Shuttle and ISS vehicles account for the highest volume of EVAs, primarily focused on station assembly, maintenance, and equipment upgrades.
+
+## 7. Conclusions
+
+### Main Takeaways
+
+Historical EVA data demonstrates how spacewalking progressed from brief experimental missions in the 1960s into routine, multi-hour orbital construction and maintenance operations led primarily by the USA and Russia.
+
+### Limitations and Future Work
+
+* **Missing Historical Records:** 44 observations lacked complete calendar dates (`EVA_Date` and `Year`), and 1 record lacked a valid duration, limiting time-series analysis for those early entries.
+* **Unstructured Purpose Text:** Because `Purpose` is stored as free-form text rather than standardized categories, mission tasks could not be grouped cleanly without manual text classification.
+* **Future Work:** Future analysis could use natural language processing (NLP) or keyword tagging to classify `Purpose` into categories (such as assembly, repair, and science) and incorporate astronaut-level workload metrics.
+
+## 8. References
+
+1. NASA Open Data Portal. *Extra-vehicular Activity (EVA) - US and Russia* dataset (`eva.csv`).
+2. Wickham, H., & Grolemund, G. *R for Data Science*. O'Reilly Media.
+3. Wickham, H. (2016). *ggplot2: Elegant Graphics for Data Analysis*. Springer-Verlag New York.
+
